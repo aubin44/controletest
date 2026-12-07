@@ -1,0 +1,19 @@
+Contrôle visuel d'ouvrages – application web installable
+
+CONTENU : index.html (toute l'application, aucune dépendance externe), manifest.webmanifest, sw.js, icons/.
+
+1) Héberger ces fichiers sur n'importe quel hébergement statique gratuit (une seule fois) :
+   - Netlify Drop : app.netlify.com/drop (glisser le dossier décompressé)
+   - GitHub Pages ou Cloudflare Pages
+2) Envoyer l'adresse (https://...) aux collègues.
+3) Sur le téléphone :
+   - iPhone : ouvrir dans Safari > Partager > « Sur l'écran d'accueil »
+   - Android : ouvrir dans Chrome > menu ⋮ > « Installer l'application »
+Après la première ouverture, l'application fonctionne hors connexion.
+
+DURABILITÉ
+- L'application n'a aucun serveur : si un hébergement disparaît, il suffit de remettre ces mêmes fichiers ailleurs.
+- Conservez ce zip (et idéalement une copie dans un dépôt GitHub de l'organisation).
+- Les téléphones où l'application est installée continuent de la faire fonctionner hors connexion.
+
+PDF : bouton « Imprimer / PDF » = génère un vrai PDF dans l'appli, puis Partager / Ouvrir / Télécharger.
