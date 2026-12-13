@@ -646,8 +646,12 @@ UI.tapVal=T("Touchez une autre valeur pour la reprendre comme identifiant.","Ein
 UI.idSet=T("Identifiant repris","Kennung übernommen");UI.plan=T("Carte","Karte");UI.ortho=T("Photo aérienne","Luftbild");
 UI.noGeo=T("Position indisponible","Standort nicht verfügbar");UI.locate=T("Ma position","Mein Standort");
 UI.replaceId=T("La fiche contient déjà des saisies pour un autre ouvrage. Reprendre quand même ce nouvel identifiant ?","Das Blatt enthält bereits Eingaben für ein anderes Bauwerk. Trotzdem die neue Kennung übernehmen?");
-const MAPCFG={svc:"https://map.geo.fr.ch/arcgis/rest/services/PortailCarto/Theme_dangers_naturels/MapServer",
- match:/ouvrages? de protection|schutzbaut/i,prefer:/instabilit|avalanche|lawin|rutsch/i,fallback:[20],cellZ:14,minZ:14,maxZ:19,
+/* Géoportail cantonal maps.fr.ch (l'ancien map.geo.fr.ch n'est plus en service) : un service par géométrie */
+const FRSVC="https://maps.fr.ch/ags/rest/services/OpenData/Ouvrages_de_protection_",FRSFX="_contre_les_instabilites_de_terrain_et_avalanches/MapServer/0";
+const MAPCFG={layers:[{id:"pt",url:FRSVC+"ponctuels"+FRSFX,name:T("Ouvrages ponctuels","Punktförmige Schutzbauten")},
+  {id:"ln",url:FRSVC+"lineaires"+FRSFX,name:T("Ouvrages linéaires","Lineare Schutzbauten")},
+  {id:"pg",url:FRSVC+"surfaciques"+FRSFX,name:T("Ouvrages surfaciques","Flächenschutzbauten")}],
+ cellZ:14,minZ:14,maxZ:19,
  tiles:{plan:"https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg",
   ortho:"https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg"},home:[7.12,46.68,10]};
 const MKEY="controle-ouvrages-carte";
@@ -667,14 +671,9 @@ function getJSON(url){return fetch(url).then(r=>{if(!r.ok)throw new Error("HTTP 
  window[cb]=j=>{end();res(j)};s.onerror=()=>{end();rej(new Error("jsonp"))};to=setTimeout(()=>{end();rej(new Error("timeout"))},20000);
  s.src=url+(url.includes("?")?"&":"?")+"callback="+cb;document.head.appendChild(s)}))}
 function mapLayers(){
- if(!MP.layersP)MP.layersP=getJSON(MAPCFG.svc+"?f=json").then(j=>{
-   let L=(j.layers||[]).filter(l=>MAPCFG.match.test(l.name)&&!(l.subLayerIds&&l.subLayerIds.length));
-   const p=L.filter(l=>MAPCFG.prefer.test(l.name));if(p.length)L=p;
-   return L.length?L.map(l=>({id:l.id,name:l.name})):MAPCFG.fallback.map(id=>({id,name:""}))})
-  .then(L=>Promise.all(L.map(l=>getJSON(MAPCFG.svc+"/"+l.id+"?f=json").then(j=>{
+ if(!MP.layersP)MP.layersP=Promise.all(MAPCFG.layers.map(l=>getJSON(l.url+"?f=json").then(j=>{
    const f={};(j.fields||[]).forEach(x=>{const dm={};if(x.domain&&x.domain.codedValues)x.domain.codedValues.forEach(c=>dm[c.code]=c.name);f[x.name]={alias:x.alias||x.name,type:x.type,dm}});
-   MP.lyr[l.id]={name:j.name||l.name,f};return l}).catch(()=>{MP.lyr[l.id]={name:l.name,f:{}};return l}))))
-  .catch(e=>{MP.layersP=null;throw e});
+   MP.lyr[l.id]={name:tr(l.name),f};return l}).catch(()=>{MP.lyr[l.id]={name:tr(l.name),f:{}};return l})));
  return MP.layersP}
 const conv=g=>{if(!g)return null;const P=c=>[mX(c[0]),mY(c[1])];
  if(g.x!=null&&isFinite(g.x))return{t:"pt",c:P([g.x,g.y])};if(g.paths)return{t:"ln",c:g.paths.map(p=>p.map(P))};
@@ -691,7 +690,7 @@ async function loadCell(tx,ty,k){
  MP.pending++;mapStat();
  try{const L=await mapLayers();
   await Promise.all(L.map(async l=>{
-   const u=MAPCFG.svc+"/"+l.id+"/query?where=1%3D1&geometry="+[w,S,e,N].map(v=>v.toFixed(6)).join("%2C")+"&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&outSR=4326&f=json";
+   const u=l.url+"/query?where=1%3D1&geometry="+[w,S,e,N].map(v=>v.toFixed(6)).join("%2C")+"&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&outSR=4326&f=json";
    const j=await getJSON(u);if(j.error)throw new Error(j.error.message||"err");
    const oid=j.objectIdFieldName||((j.fields||[]).find(f=>f.type==="esriFieldTypeOID")||{}).name||"OBJECTID";
    (j.features||[]).forEach((f,i)=>{const id=l.id+":"+(f.attributes&&f.attributes[oid]!=null?f.attributes[oid]:k+"#"+i);

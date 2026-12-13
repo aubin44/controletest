@@ -8,7 +8,7 @@ La version stable est dans [aubin44/controleouvrage](https://github.com/aubin44/
 Nouveautés testées ici :
 - Carte « 🗺 Carte » à côté de l'identifiant : fond swisstopo (carte / photo aérienne), position GPS,
   ouvrages du cadastre des ouvrages de protection du canton de Fribourg
-  (service `map.geo.fr.ch/arcgis/rest/services/PortailCarto/Theme_dangers_naturels/MapServer`).
+  (services `maps.fr.ch/ags/rest/services/OpenData/Ouvrages_de_protection_{ponctuels,lineaires,surfaciques}_contre_les_instabilites_de_terrain_et_avalanches/MapServer/0`).
 - Toucher un ouvrage → « Utiliser cet ouvrage » remplit l'identifiant et ouvre le bon onglet.
 - Tuiles et ouvrages déjà affichés disponibles hors connexion.
 
