@@ -651,7 +651,7 @@ const FRSVC="https://maps.fr.ch/ags/rest/services/OpenData/Ouvrages_de_protectio
 const MAPCFG={layers:[{id:"pt",url:FRSVC+"ponctuels"+FRSFX,name:T("Ouvrages ponctuels","Punktförmige Schutzbauten")},
   {id:"ln",url:FRSVC+"lineaires"+FRSFX,name:T("Ouvrages linéaires","Lineare Schutzbauten")},
   {id:"pg",url:FRSVC+"surfaciques"+FRSFX,name:T("Ouvrages surfaciques","Flächenschutzbauten")}],
- cellZ:14,minZ:14,maxZ:19,
+ maxZ:19,bbox:[6.70,46.40,7.42,47.05],
  tiles:{plan:"https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg",
   ortho:"https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg"},home:[7.12,46.68,10]};
 const MKEY="controle-ouvrages-carte";
@@ -678,25 +678,25 @@ function mapLayers(){
 const conv=g=>{if(!g)return null;const P=c=>[mX(c[0]),mY(c[1])];
  if(g.x!=null&&isFinite(g.x))return{t:"pt",c:P([g.x,g.y])};if(g.paths)return{t:"ln",c:g.paths.map(p=>p.map(P))};
  if(g.rings)return{t:"pg",c:g.rings.map(p=>p.map(P))};if(g.points)return{t:"pt",c:P(g.points[0])};return null};
+/* Tout le cadastre cantonal tient en une requête par couche (~1400 ouvrages) : chargé une fois,
+   visible à tous les niveaux de zoom et gardé en cache pour le hors-connexion */
 function mapLoad(){
- clearTimeout(MP.loadT);if(!MP.on||MP.z<MAPCFG.minZ||Date.now()<MP.retryAt){mapStat();return}
- const n=1<<MAPCFG.cellZ,[x0,y0]=toM(0,0),[x1,y1]=toM(MP.W,MP.H);
- for(let ty=Math.floor(y0*n);ty<=Math.floor(y1*n);ty++)for(let tx=Math.floor(x0*n);tx<=Math.floor(x1*n);tx++){
-  const k=tx+"/"+ty;if(MP.cells.has(k))continue;MP.cells.add(k);loadCell(tx,ty,k)}
- mapStat()}
+ clearTimeout(MP.loadT);if(!MP.on||MP.loaded||MP.pending||Date.now()<MP.retryAt){mapStat();return}
+ loadAll()}
 const schedLoad=()=>{clearTimeout(MP.loadT);MP.loadT=setTimeout(mapLoad,250)};
-async function loadCell(tx,ty,k){
- const n=1<<MAPCFG.cellZ,w=mLon(tx/n),e=mLon((tx+1)/n),N=mLat(ty/n),S=mLat((ty+1)/n);
+async function loadAll(){
  MP.pending++;mapStat();
  try{const L=await mapLayers();
   await Promise.all(L.map(async l=>{
-   const u=l.url+"/query?where=1%3D1&geometry="+[w,S,e,N].map(v=>v.toFixed(6)).join("%2C")+"&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=true&outSR=4326&f=json";
-   const j=await getJSON(u);if(j.error)throw new Error(j.error.message||"err");
-   const oid=j.objectIdFieldName||((j.fields||[]).find(f=>f.type==="esriFieldTypeOID")||{}).name||"OBJECTID";
-   (j.features||[]).forEach((f,i)=>{const id=l.id+":"+(f.attributes&&f.attributes[oid]!=null?f.attributes[oid]:k+"#"+i);
-    if(MP.feats.has(id))return;const g=conv(f.geometry);if(g)MP.feats.set(id,{id,lid:l.id,a:f.attributes||{},g})})}));
-  MP.err=false}
- catch(err){MP.cells.delete(k);MP.err=true;MP.retryAt=Date.now()+15000}
+   for(let off=0,page=0;page<20;page++){
+    const u=l.url+"/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&geometryPrecision=6&orderByFields=OBJECTID&resultOffset="+off+"&f=json";
+    const j=await getJSON(u);if(j.error)throw new Error(j.error.message||"err");
+    const oid=j.objectIdFieldName||((j.fields||[]).find(f=>f.type==="esriFieldTypeOID")||{}).name||"OBJECTID";
+    const F=j.features||[];F.forEach((f,i)=>{const id=l.id+":"+(f.attributes&&f.attributes[oid]!=null?f.attributes[oid]:off+i);
+     if(MP.feats.has(id))return;const g=conv(f.geometry);if(g)MP.feats.set(id,{id,lid:l.id,a:f.attributes||{},g})});
+    if(!j.exceededTransferLimit||!F.length)break;off+=F.length}}));
+  MP.loaded=true;MP.err=false}
+ catch(err){MP.err=true;MP.retryAt=Date.now()+15000;setTimeout(()=>{if(MP.on)mapLoad()},15100)}
  MP.pending--;MP.dirty=true;mapStat()}
 
 /* --- attributs --- */
@@ -741,7 +741,7 @@ function mDraw(){const cv=$("#mapCv"),c=cv.getContext("2d");c.setTransform(MP.dp
  c.fillStyle="#222";c.font="11px Arial";c.fillText(L>=1000?L/1000+" km":L+" m",18,MP.H-16)}
 function mLoop(){if(!MP.on)return;if(MP.dirty){MP.dirty=false;mDraw()}requestAnimationFrame(mLoop)}
 function mapStat(){const e=$("#mapStat");if(!e)return;let t;
- if(MP.pending)t=tr(UI.loading);else if(MP.err)t=tr(UI.mapErr);else if(MP.z<MAPCFG.minZ)t=tr(UI.zoomIn);
+ if(MP.pending)t=tr(UI.loading);else if(MP.err)t=tr(UI.mapErr);
  else{const[x0,y0]=toM(0,0),[x1,y1]=toM(MP.W,MP.H);let n=0;MP.feats.forEach(f=>{const p=f.g.t==="pt"?f.g.c:f.g.c[0][0];if(p[0]>=x0&&p[0]<=x1&&p[1]>=y0&&p[1]<=y1)n++});t=n+" "+tr(UI.inView)}
  e.textContent=t;e.classList.toggle("err",MP.err&&!MP.pending)}
 
@@ -769,14 +769,15 @@ async function mUse(v){const f=MP.sel;if(!v)return;const ty=(f&&typeOf(f))||(STR
 function mResize(){const b=$("#mapBox").getBoundingClientRect(),cv=$("#mapCv");MP.dpr=Math.min(3,window.devicePixelRatio||1);MP.W=b.width;MP.H=b.height;cv.width=Math.round(b.width*MP.dpr);cv.height=Math.round(b.height*MP.dpr);MP.dirty=true}
 function mLocate(center){
  if(!navigator.geolocation){toast(tr(UI.noGeo));return}
- if(center&&MP.pos){MP.cx=MP.pos.x;MP.cy=MP.pos.y;MP.z=Math.max(MP.z,16);MP.dirty=true;schedLoad();return}
+ MP.auto=center==="auto";if(center&&MP.pos){MP.cx=MP.pos.x;MP.cy=MP.pos.y;MP.z=Math.max(MP.z,16);MP.dirty=true;schedLoad();return}
  MP.follow=!!center;
  if(MP.watch==null)MP.watch=navigator.geolocation.watchPosition(p=>{const c=p.coords;MP.pos={x:mX(c.longitude),y:mY(c.latitude),lat:c.latitude,acc:c.accuracy||0};
-   if(MP.follow){MP.follow=false;MP.cx=MP.pos.x;MP.cy=MP.pos.y;MP.z=Math.max(MP.z,16);schedLoad()}MP.dirty=true},
+   const inFR=c.longitude>=MAPCFG.bbox[0]&&c.longitude<=MAPCFG.bbox[2]&&c.latitude>=MAPCFG.bbox[1]&&c.latitude<=MAPCFG.bbox[3];
+   if(MP.follow&&!(MP.auto&&!inFR)){MP.follow=false;MP.cx=MP.pos.x;MP.cy=MP.pos.y;MP.z=Math.max(MP.z,16);schedLoad()}MP.dirty=true},
   ()=>{if(MP.follow)toast(tr(UI.noGeo));MP.follow=false;if(MP.watch!=null)navigator.geolocation.clearWatch(MP.watch);MP.watch=null},{enableHighAccuracy:true,maximumAge:10000,timeout:30000})}
 function mBase(){$("#mbPlan").classList.toggle("on",MP.base==="plan");$("#mbOrtho").classList.toggle("on",MP.base==="ortho");MP.dirty=true}
 function mapOpen(){const m=$("#mapModal");$("#mapTtl").textContent=tr(UI.mapTitle);$("#mbPlan").textContent=tr(UI.plan);$("#mbOrtho").textContent=tr(UI.ortho);$("#mzLoc").title=tr(UI.locate);
- m.classList.add("on");MP.on=true;mBase();mResize();mInfo();mLoop();mapLoad();mLocate(!MP.had);MP.had=true}
+ m.classList.add("on");MP.on=true;mBase();mResize();mInfo();mLoop();mapLoad();mLocate(MP.had?false:"auto");MP.had=true}
 function mapClose(){$("#mapModal").classList.remove("on");MP.on=false;mSave();if(MP.watch!=null){navigator.geolocation.clearWatch(MP.watch);MP.watch=null}}
 (function(){const cv=$("#mapCv"),P=new Map();let tap=null;
  cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.offsetX,y:e.offsetY});tap=P.size===1?{x:e.offsetX,y:e.offsetY,t:Date.now(),mv:false}:null});
