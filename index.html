@@ -867,10 +867,10 @@ async function buildFichePDF1(t){
    P.y-=rh}}
  // résultat
  P.need(230-t*30);P.y-=[16,16,15,14][t];P.text(tr(UI.stateTxt)+" ("+(L?"Fieldmaps":"Fieldmaps")+")",M,P.y,{size:12,font:"b",color:NAVY});P.y-=[18,16,15,14][t];
- P.text(tr(UI.n1)+" : "+r.n1+"      "+tr(UI.n2)+" : "+r.n2+"      "+r.done+" / "+r.total+" "+tr(UI.evald),M,P.y,{size:10,font:"b"});P.y-=8;
+ if(!blank){P.text(tr(UI.n1)+" : "+r.n1+"      "+tr(UI.n2)+" : "+r.n2+"      "+r.done+" / "+r.total+" "+tr(UI.evald),M,P.y,{size:10,font:"b"});P.y-=8;}
  const x=r.code?ST[r.code]:null,sh=[26,24,22,20][t];
- P.rect(M,P.y-sh,cw,sh,{fill:x?x[2]:"#dddddd",stroke:"#555555"});
- P.text(r.code?statusText(r.code)+(r.done<r.total?" - "+tr(UI.prov):""):tr(UI.fill),M,P.y-17,{size:13,font:"b",color:x?x[3]:"#000000",align:"center",w:cw});P.y-=sh+[14,12,10,8][t];
+ if(!blank){P.rect(M,P.y-sh,cw,sh,{fill:x?x[2]:"#dddddd",stroke:"#555555"});
+ P.text(r.code?statusText(r.code)+(r.done<r.total?" - "+tr(UI.prov):""):tr(UI.fill),M,P.y-17,{size:13,font:"b",color:x?x[3]:"#000000",align:"center",w:cw});P.y-=sh+[14,12,10,8][t];}
  if(r.outside){P.text(tr(UI.outside),M,P.y,{size:8,font:"i",color:"#8a6100"});P.y-=12}
  const nc=S.matrix[0].length,nr=S.matrix.length,lw=18,rw=22,cwid=(cw-lw-rw)/nc,ch=[25,24,23,23][t],x0=M+lw+rw;
  P.rect(x0,P.y-16,cw-lw-rw,16,{fill:NAVY,stroke:"#ffffff"});P.text(tr(UI.colAxis),x0,P.y-11,{size:8.5,font:"b",color:"#ffffff",align:"center",w:cw-lw-rw});P.y-=16;
@@ -896,7 +896,7 @@ async function buildFichePDF1(t){
     P.wrap(tr(it.name)+" - "+tr(UI.level)+" "+lv+" : "+tr(it.lv[lv]),"r",8,iw).slice(0,2).forEach((l,k)=>P.text(l,x,top-ih-11-k*10,{size:8,font:k?"r":"b",color:LVC[lv]}));
     if(col===1){P.y-=cell;col=0}else col=1}
    }}
- P.footer(tr(UI.title)+"  |  "+tr(S.tab)+"  |  "+(d.id||"-")+"  |  "+nowStr());
+ P.footer(blank?tr(UI.title)+"  |  "+tr(S.tab):tr(UI.title)+"  |  "+tr(S.tab)+"  |  "+(d.id||"-")+"  |  "+nowStr());
  return await P.doc.save()}
 
 async function buildRecapPDF(){
